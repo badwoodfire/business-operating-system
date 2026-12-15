@@ -46,33 +46,53 @@ export default function PaymentsPage() {
     { name: 'date', label: 'Date', type: 'date' as const },
   ];
 
-  const save = (values: Record<string, string | number>, id?: string) => {
+  const reconcileOrderBalance = (orderId: string, rows: PaymentRecord[]): PaymentRecord[] => {
+    const order = orders.find((row) => row.id === orderId);
+    if (!order) return rows;
+    const manualRows = rows.filter((payment) => payment.orderId === orderId && payment.source !== 'order');
+    const allocated = manualRows.reduce((sum, payment) => sum + payment.amount, 0);
+    const remaining = Math.max(0, order.total - allocated);
+    const generated = rows.find((payment) => payment.orderId === orderId && payment.source === 'order' && payment.status !== 'received');
+    const withoutGenerated = rows.filter((payment) => payment.id !== generated?.id);
+    if (remaining <= 0) return withoutGenerated;
+    const balance: PaymentRecord = {
+      id: generated?.id ?? makeId('PAY'),
+      orderId,
+      customerName: order.customerName,
+      method: order.paymentMethod,
+      amount: remaining,
+      status: 'pending',
+      date: order.date,
+      source: 'order',
+    };
+    return [balance, ...withoutGenerated];
+  };
+
+  const save = (values: Record<string, string | number>, id?: string): boolean => {
     const orderId = String(values.orderId ?? '');
     const order = orders.find((row) => row.id === orderId);
     const amount = Number(values.amount);
     const status = values.status as PaymentStatus;
+    const previous = payments.find((payment) => payment.id === id);
 
     if (!order) {
       window.alert('Please select an existing order for this payment.');
-      return;
+      return false;
     }
     if (!Number.isFinite(amount) || amount <= 0) {
       window.alert('Enter a payment amount greater than zero.');
-      return;
-    }
-    if (amount > order.total) {
-      window.alert(`This payment cannot be greater than the order total of PKR ${order.total.toLocaleString('en-PK')}.`);
-      return;
+      return false;
     }
 
-    const alreadyReceived = payments
-      .filter((payment) => payment.orderId === orderId && payment.status === 'received' && payment.id !== id)
+    // A payment amount can be allocated only once across received, pending and overdue records.
+    // The automatically generated order-balance row is recalculated separately.
+    const otherAllocated = payments
+      .filter((payment) => payment.orderId === orderId && payment.id !== id && payment.source !== 'order')
       .reduce((sum, payment) => sum + payment.amount, 0);
-
-    if (status === 'received' && alreadyReceived + amount > order.total) {
-      const remaining = Math.max(0, order.total - alreadyReceived);
-      window.alert(`This would exceed the order total. Only PKR ${remaining.toLocaleString('en-PK')} remains to be received.`);
-      return;
+    if (otherAllocated + amount > order.total) {
+      const remaining = Math.max(0, order.total - otherAllocated);
+      window.alert(`This exceeds the unallocated order balance. Only PKR ${remaining.toLocaleString('en-PK')} remains.`);
+      return false;
     }
 
     const item: PaymentRecord = {
@@ -83,10 +103,27 @@ export default function PaymentsPage() {
       amount,
       status,
       date: String(values.date),
-      source: payments.find((payment) => payment.id === id)?.source ?? 'manual',
+      source: 'manual',
     };
 
-    updatePayments(id ? payments.map((row) => row.id === id ? item : row) : [item, ...payments]);
+    let nextPayments = id
+      ? payments.map((row) => row.id === id ? item : row)
+      : [item, ...payments];
+
+    // If an edited payment moved to another order, restore that order's outstanding balance too.
+    if (previous && previous.orderId !== orderId) {
+      nextPayments = reconcileOrderBalance(previous.orderId, nextPayments);
+    }
+    nextPayments = reconcileOrderBalance(orderId, nextPayments);
+    updatePayments(nextPayments);
+    return true;
+  };
+
+  const removePayment = (paymentId: string) => {
+    const removed = payments.find((payment) => payment.id === paymentId);
+    let nextPayments = payments.filter((payment) => payment.id !== paymentId);
+    if (removed) nextPayments = reconcileOrderBalance(removed.orderId, nextPayments);
+    updatePayments(nextPayments);
   };
 
   const total = (status: PaymentStatus) =>
@@ -107,7 +144,7 @@ export default function PaymentsPage() {
       columns={columns}
       rows={payments}
       onSave={save}
-      onDelete={(paymentId) => updatePayments(payments.filter((row) => row.id !== paymentId))}
+      onDelete={removePayment}
     />
   </>;
 }
