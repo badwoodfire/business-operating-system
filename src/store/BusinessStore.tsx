@@ -40,6 +40,7 @@ export function BusinessStoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<BusinessData>(loadWorkspace);
   const [cloudUserId, setCloudUserId] = useState<string | null>(null);
   const [cloudReady, setCloudReady] = useState(!supabase);
+  const [loadedCloudUserId, setLoadedCloudUserId] = useState<string | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(supabase ? 'signed-out' : 'local');
 
   // Keep the active auth identity in sync across refreshes and sign-in/out events.
@@ -56,6 +57,7 @@ export function BusinessStoreProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem(STORAGE_KEY);
         setData(empty);
         setCloudReady(false);
+        setLoadedCloudUserId(null);
         setSyncStatus('signed-out');
       }
       setCloudUserId(session?.user.id ?? null);
@@ -68,11 +70,13 @@ export function BusinessStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase || !cloudUserId) {
       setCloudReady(true);
+      setLoadedCloudUserId(null);
       if (supabase) setSyncStatus('signed-out');
       return;
     }
     let cancelled = false;
     setCloudReady(false);
+    setLoadedCloudUserId(null);
     setSyncStatus('syncing');
     void (async () => {
       const membership = await supabase.from('workspace_members')
@@ -92,10 +96,11 @@ export function BusinessStoreProvider({ children }: { children: ReactNode }) {
         if (migrated.error) throw migrated.error;
         if (!cancelled) setData(local);
       }
-      if (!cancelled) { setCloudReady(true); setSyncStatus('synced'); }
+      if (!cancelled) { setCloudReady(true); setLoadedCloudUserId(cloudUserId); setSyncStatus('synced'); }
     })().catch((error: unknown) => {
       if (!cancelled) {
         setCloudReady(true);
+        setLoadedCloudUserId(null);
         setSyncStatus('error');
         console.error('Business OS cloud sync failed:', error);
       }
@@ -110,7 +115,7 @@ export function BusinessStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const client = supabase;
-    if (!client || !cloudUserId || !cloudReady || syncStatus === 'error') return;
+    if (!client || !cloudUserId || !cloudReady || loadedCloudUserId !== cloudUserId || syncStatus === 'error') return;
     let cancelled = false;
     setSyncStatus('syncing');
     const timer = window.setTimeout(() => {
@@ -131,7 +136,7 @@ export function BusinessStoreProvider({ children }: { children: ReactNode }) {
       });
     }, 650);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [data, cloudUserId, cloudReady]);
+  }, [data, cloudUserId, cloudReady, loadedCloudUserId]);
 
   const value = useMemo<BusinessStore>(() => ({
     ...data,
