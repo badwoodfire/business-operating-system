@@ -15,7 +15,10 @@ export default function LoginPage({ onBackToDemo }: LoginPageProps) {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => {\n    document.title = `Account · ${APP_NAME}`;\n    if (window.location.hash.includes('type=recovery')) setMode('update');\n  }, []);
+  useEffect(() => {
+    document.title = `Account · ${APP_NAME}`;
+    if (window.location.hash.includes('type=recovery')) setMode('update');
+  }, []);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -36,7 +39,13 @@ export default function LoginPage({ onBackToDemo }: LoginPageProps) {
           setMessage('Account created. Check your email to confirm your address, then sign in.');
           setMode('signin');
         }
-      } else if (mode === 'update') {\n        const { error: authError } = await supabase.auth.updateUser({ password });\n        if (authError) throw authError;\n        setMessage('Your password has been updated. You can continue to your workspace.');\n        setMode('signin');\n        setPassword('');\n      } else if (mode === 'reset') {
+      } else if (mode === 'update') {
+        const { error: authError } = await supabase.auth.updateUser({ password });
+        if (authError) throw authError;
+        setMessage('Your password has been updated. You can continue to your workspace.');
+        setMode('signin');
+        setPassword('');
+      } else if (mode === 'reset') {
         const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim(), {
           redirectTo: window.location.origin,
         });
@@ -65,7 +74,7 @@ export default function LoginPage({ onBackToDemo }: LoginPageProps) {
 
       <form className="auth-form" onSubmit={(event) => void submit(event)}>
         {mode === 'signup' && <div className="field"><label className="field__label" htmlFor="business-name">Business name</label><input id="business-name" className="field__input" value={businessName} onChange={(event) => setBusinessName(event.target.value)} placeholder="My Business" maxLength={80} autoComplete="organization" /></div>}
-        <div className="field"><label className="field__label" htmlFor="login-email">Email address</label><input id="login-email" className="field__input" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" /></div>
+        {mode !== 'update' && <div className="field"><label className="field__label" htmlFor="login-email">Email address</label><input id="login-email" className="field__input" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" /></div>}
         {mode !== 'reset' && <div className="field"><label className="field__label" htmlFor="login-password">Password</label><input id="login-password" className="field__input" type="password" required minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} /></div>}
         {error && <p className="auth-error" role="alert">{error}</p>}
         {message && <p className="auth-success" role="status">{message}</p>}
