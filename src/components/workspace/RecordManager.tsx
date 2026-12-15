@@ -27,6 +27,28 @@ export default function RecordManager<T extends ManagedRecord>({ title, descript
     setValues(Object.fromEntries(fields.map((field) => [field.name, String(record[field.name] ?? '')])));
     setOpen(true);
   };
+  const exportCsv = () => {
+    const escapeCell = (value: unknown) => {
+      let text = String(value ?? '');
+      // Neutralize spreadsheet formula prefixes before quoting user-controlled values.
+      if (/^[=+@\\-\\t\\r]/.test(text)) text = `'${text}`;
+      return `"${text.replace(/"/g, '""')}"`;
+    };
+    const csv = [
+      columns.map((column) => escapeCell(column.label)).join(','),
+      ...rows.map((row) => {
+        const record = row as Record<string, unknown>;
+        return columns.map((column) => escapeCell(record[column.key])).join(',');
+      }),
+    ].join('\\r\\n');
+    const blob = new Blob([\\uFEFF, csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const result: Record<string, string | number> = {};
@@ -39,7 +61,7 @@ export default function RecordManager<T extends ManagedRecord>({ title, descript
     setOpen(false); setEditing(undefined);
   };
   return <section className="panel record-manager">
-    <div className="panel__header"><div><h2 className="panel__title">{title}</h2><p className="panel__description">{description}</p></div><button className="btn btn--primary" type="button" onClick={beginCreate}>{createLabel}</button></div>
+    <div className="panel__header"><div><h2 className="panel__title">{title}</h2><p className="panel__description">{description}</p></div><div className="record-form__actions"><button className="btn btn--secondary" type="button" onClick={exportCsv} disabled={rows.length === 0}>Export CSV</button><button className="btn btn--primary" type="button" onClick={beginCreate}>{createLabel}</button></div></div>
     {open && <form className="record-form" onSubmit={submit}>
       <h3>{editing ? 'Edit record' : createLabel}</h3>
       <div className="record-form__grid">{fields.map((field) => <label className="record-field" key={field.name}><span>{field.label}</span>
