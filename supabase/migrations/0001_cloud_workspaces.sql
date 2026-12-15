@@ -46,6 +46,24 @@ $$;
 revoke all on function public.is_workspace_member(uuid) from public;
 grant execute on function public.is_workspace_member(uuid) to authenticated;
 
+create or replace function public.can_edit_workspace(target_workspace uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $
+  select exists (
+    select 1 from public.workspace_members
+    where workspace_id = target_workspace
+      and user_id = auth.uid()
+      and role in ('owner', 'admin', 'staff')
+  );
+$;
+
+revoke all on function public.can_edit_workspace(uuid) from public;
+grant execute on function public.can_edit_workspace(uuid) to authenticated;
+
 create or replace function public.create_business_os_workspace()
 returns trigger
 language plpgsql
@@ -89,7 +107,7 @@ create policy "Members can read workspace data" on public.workspace_data
 
 drop policy if exists "Members can create workspace data" on public.workspace_data;
 create policy "Members can create workspace data" on public.workspace_data
-  for insert to authenticated with check (public.is_workspace_member(workspace_id));
+  for insert to authenticated with check (public.can_edit_workspace(workspace_id));
 
 drop policy if exists "Members can update workspace data" on public.workspace_data;
 create policy "Members can update workspace data" on public.workspace_data
