@@ -112,8 +112,8 @@ create policy "Members can create workspace data" on public.workspace_data
 drop policy if exists "Members can update workspace data" on public.workspace_data;
 create policy "Members can update workspace data" on public.workspace_data
   for update to authenticated
-  using (public.is_workspace_member(workspace_id))
-  with check (public.is_workspace_member(workspace_id));
+  using (public.can_edit_workspace(workspace_id))
+  with check (public.can_edit_workspace(workspace_id));
 
 -- Membership and workspace records are intentionally not client-writable.
 -- Invite/member administration will use a server-side, role-checked function.
