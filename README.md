@@ -1,66 +1,68 @@
 # Business OS
 
-A lightweight business workspace for small online sellers, with a focus on practical PKR workflows.
+A free-tier-first business management workspace for small online sellers, with practical PKR workflows.
 
-## Current release: local MVP
+## Current application
 
-Business OS now supports creating, editing and deleting day-to-day business records. It is designed to work without paid services or API keys.
+- Dashboard, orders, inventory, customers, payments, expenses, reports and settings.
+- React 18 + TypeScript + Vite.
+- Local-first operation with JSON backup and restore.
+- Optional Supabase email/password authentication and cloud workspace sync.
+- Workspace data is tenant-scoped using PostgreSQL row-level security (RLS).
+- No paid API, AI service or payment gateway is required.
 
-### Available modules
+## Cloud setup (free-tier services)
 
-- **Dashboard:** sales, active order count, product/customer totals and recent orders, calculated from workspace records.
-- **Orders:** create, edit and delete orders; track customer, date, items, amount, status and payment method.
-- **Inventory:** manage products, SKUs, selling prices, stock quantities and reorder thresholds.
-- **Customers:** maintain customer profiles and simple lifetime order totals.
-- **Payments:** record manual COD, bank transfer, Easypaisa, JazzCash and card payments; track received, pending and overdue amounts.
-- **Expenses:** record spending by category.
-- **Reports:** sales by month, received payments by method, expenses by category and a basic operating result.
-- **Settings:** clear starter data, restore starter examples, export a JSON backup and restore a backup.
+1. Create a free Supabase project at https://supabase.com/.
+2. Open the project's SQL Editor and run `supabase/migrations/0001_cloud_workspaces.sql`.
+3. In Supabase Project Settings → API, copy the Project URL and anon/publishable key. **Never use the service_role key in browser code or commit it to GitHub.**
+4. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+5. In Supabase Authentication → URL Configuration, add `http://localhost:5173` and your deployed app URL to allowed redirect URLs.
+6. Run `npm install` and `npm run dev`.
+7. Open Account → Create an account. A private workspace is provisioned automatically by a database trigger. If email confirmation is enabled, confirm your email before signing in.
+8. Sign in on another device with the same account to load the same cloud workspace.
 
-## Important data and security notes
+The first account sign-in migrates the existing browser workspace when the cloud workspace is empty. Afterward, the cloud copy is authoritative at sign-in. Keep periodic JSON backups.
 
-- The first launch is preloaded with **fictional example records**. Open Settings and choose **Clear all records** before entering real business data.
-- Records are stored in the browser's local storage on the current device. They do not sync to another browser, computer or phone.
-- Download a JSON backup regularly. Clearing browser data or changing devices can otherwise lose the workspace.
-- This version does not include online accounts, secure sign-in, a cloud database, multi-business workspaces, employee invitations or enforceable role permissions.
-- Payment records are manual. The app does not connect to banks, Easypaisa, JazzCash or payment gateways and cannot verify transfers.
-- Profit is currently a basic estimate: non-cancelled order totals minus recorded expenses. Product-level cost of goods sold, taxes, refunds, payment fees and shipping adjustments are not yet included.
-- Product-level best sellers are not calculated because order line items are not yet stored.
-- AI agent actions are not enabled. A secure server-side AI integration is planned after the backend and permissions layer; no private API key should be placed in browser code.
+## Free hosting
 
-Do not use this local MVP as the sole record system for confidential, regulated or business-critical financial data.
+Vercel's free Hobby plan can host the static Vite build:
 
-## Technology
+1. Import this GitHub repository into https://vercel.com/.
+2. Framework preset: Vite. Build command: `npm run build`. Output directory: `dist`.
+3. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel → Project Settings → Environment Variables.
+4. Redeploy after adding variables.
+5. Add the Vercel production URL to Supabase Authentication → URL Configuration.
 
-- React 18 + TypeScript
-- Vite
-- Browser local storage for the current local-first MVP
-- Plain CSS; no paid APIs or additional UI framework
+A `vercel.json` rewrite is included for the app's hash-based routes. Free-tier quotas, data limits, inactivity policies and provider terms can change; hosting is not guaranteed to remain free forever.
 
-## Run locally
+## Data model and security
+
+- Each new auth user receives a separate workspace and owner membership.
+- The browser can read and write workspace snapshots only when the signed-in user is a member of that workspace.
+- Row-level security is enabled on all workspace tables.
+- The Supabase service-role key is not used by the client.
+- Workspace snapshots preserve the existing application data structure and simplify migration from local storage.
+- Account recovery uses Supabase's email password-reset flow.
+
+## Important current limitations
+
+This is the first cloud-enabled release, not yet a mature multi-tenant SaaS product:
+
+- Cloud sync saves the workspace snapshot after edits and loads it on sign-in/refresh. Real-time simultaneous editing and conflict resolution are not implemented.
+- The schema supports owner/admin/staff/viewer role labels, but employee invitations and server-enforced per-role permissions are not yet exposed in the UI.
+- Payments are manual records; there is no bank, Easypaisa, JazzCash or card processor integration.
+- Profit remains an estimate until product cost of goods sold, returns, taxes, shipping and fees are recorded.
+- Order line items, stock movement history, audit logs, automated recurring tasks and CSV/PDF reporting are planned.
+- Do not store card numbers, bank passwords, identity documents or other highly sensitive data in workspace notes.
+
+## Run and verify
 
 ```bash
 npm install
 npm run dev
-```
-
-Open the local URL printed by Vite. To verify the production build:
-
-```bash
+npm run typecheck
 npm run build
 ```
 
-## Open in StackBlitz
-
-https://stackblitz.com/github/badwoodfire/business-operating-system
-
-## Roadmap to hosted production
-
-1. Connect a hosted database and authentication (planned: Supabase free tier).
-2. Add workspace isolation and server-enforced employee roles/permissions.
-3. Add secure backups, import validation and cloud sync.
-4. Add order line items, product costs, stock movements, returns and accurate profit reporting.
-5. Add a server-side AI copilot with a fixed tool allowlist, approval before write actions, audit logs and a non-AI fallback.
-6. Add automated tests, accessibility checks and deployment monitoring.
-
-The current repository is a functional local MVP, not yet a hosted multi-user SaaS product.
+See `docs/DEPLOYMENT.md` for the step-by-step Supabase and Vercel checklist.
