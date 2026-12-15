@@ -106,7 +106,10 @@ export default function OrdersPage() {
     const receivedTotal = payments
       .filter((payment) => payment.orderId === item.id && payment.status === 'received')
       .reduce((sum, payment) => sum + payment.amount, 0);
-    const outstanding = Math.max(0, item.total - receivedTotal);
+    const manuallyOutstanding = payments
+      .filter((payment) => payment.orderId === item.id && payment.source !== 'order' && (payment.status === 'pending' || payment.status === 'overdue'))
+      .reduce((sum, payment) => sum + payment.amount, 0);
+    const outstanding = Math.max(0, item.total - receivedTotal - manuallyOutstanding);
     const linkedPending = payments.find(
       (payment) => payment.orderId === item.id && payment.source === 'order' && payment.status !== 'received',
     );
