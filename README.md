@@ -53,7 +53,7 @@ This is the first cloud-enabled release, not yet a mature multi-tenant SaaS prod
 - The schema supports owner/admin/staff/viewer role labels, but employee invitations and server-enforced per-role permissions are not yet exposed in the UI.
 - Payments are manual records; there is no bank, Easypaisa, JazzCash or card processor integration.
 - Profit remains an estimate until product cost of goods sold, returns, taxes, shipping and fees are recorded.
-- Order line items, stock movement history, audit logs, automated recurring tasks and CSV/PDF reporting are planned.
+- Multi-product order line items are supported, with stock deduction/restoration and order-linked outstanding payment records. Stock movement history, audit logs, automated recurring tasks and CSV/PDF reporting are still planned.
 - Do not store card numbers, bank passwords, identity documents or other highly sensitive data in workspace notes.
 
 ## Run and verify
