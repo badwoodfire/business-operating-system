@@ -109,15 +109,16 @@ export function BusinessStoreProvider({ children }: { children: ReactNode }) {
   }, [data]);
 
   useEffect(() => {
-    if (!supabase || !cloudUserId || !cloudReady || syncStatus === 'error') return;
+    const client = supabase;
+    if (!client || !cloudUserId || !cloudReady || syncStatus === 'error') return;
     let cancelled = false;
     setSyncStatus('syncing');
     const timer = window.setTimeout(() => {
       void (async () => {
-        const membership = await supabase.from('workspace_members')
+        const membership = await client.from('workspace_members')
           .select('workspace_id').eq('user_id', cloudUserId).limit(1).maybeSingle();
         if (membership.error || !membership.data?.workspace_id) throw membership.error ?? new Error('Workspace membership is missing.');
-        const result = await supabase.from('workspace_data').upsert({
+        const result = await client.from('workspace_data').upsert({
           workspace_id: membership.data.workspace_id,
           data,
           version: 1,
