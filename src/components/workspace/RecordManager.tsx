@@ -40,8 +40,8 @@ export default function RecordManager<T extends ManagedRecord>({ title, descript
         const record = row as Record<string, unknown>;
         return columns.map((column) => escapeCell(record[column.key])).join(',');
       }),
-    ].join('\\r\\n');
-    const blob = new Blob([\\uFEFF, csv], { type: 'text/csv;charset=utf-8' });
+    ].join('\r\n');
+    const blob = new Blob([\uFEFF, csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
