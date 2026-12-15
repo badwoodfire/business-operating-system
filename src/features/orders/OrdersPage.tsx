@@ -47,20 +47,20 @@ export default function OrdersPage() {
     { name: 'date', label: 'Order date', type: 'date' },
   ];
 
-  const save = (values: Record<string, string | number>, id?: string) => {
+  const save = (values: Record<string, string | number>, id?: string): boolean => {
     const productId = String(values.productId ?? '');
     const quantity = Number(values.quantity);
     const status = values.status as OrderStatus;
 
     if (!Number.isInteger(quantity) || quantity < 1) {
       window.alert('Please enter a whole-number quantity of at least 1.');
-      return;
+      return false;
     }
 
     const selectedProduct = products.find((product) => product.id === productId);
     if (!selectedProduct) {
       window.alert('Please select a product from Inventory.');
-      return;
+      return false;
     }
 
     // Work on a copy so an unsuccessful save never changes inventory.
@@ -76,14 +76,14 @@ export default function OrdersPage() {
     const nextSelectedProduct = nextProducts.find((product) => product.id === productId);
     if (!nextSelectedProduct) {
       window.alert('That product is no longer available in Inventory. Please choose another product.');
-      return;
+      return false;
     }
 
     // Cancelled orders do not reserve stock. All other statuses do.
     if (status !== 'cancelled') {
       if (nextSelectedProduct.stock < quantity) {
         window.alert(`Only ${nextSelectedProduct.stock} unit(s) of ${nextSelectedProduct.name} are available.`);
-        return;
+        return false;
       }
       nextSelectedProduct.stock -= quantity;
     }
@@ -128,6 +128,7 @@ export default function OrdersPage() {
     updateProducts(nextProducts);
     updateOrders(id ? orders.map((row) => row.id === id ? item : row) : [item, ...orders]);
     updatePayments(nextPayments);
+    return true;
   };
 
   const remove = (id: string) => {
@@ -141,6 +142,9 @@ export default function OrdersPage() {
       }
     }
     updateOrders(orders.filter((row) => row.id !== id));
+    // Remove only the automatically generated outstanding-balance row. Keep manual
+    // payment records as an audit trail rather than silently deleting financial history.
+    updatePayments(payments.filter((payment) => !(payment.orderId === id && payment.source === 'order' && payment.status !== 'received')));
   };
 
   return <>
