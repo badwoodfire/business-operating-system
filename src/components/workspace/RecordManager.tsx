@@ -13,7 +13,7 @@ export type ManagedRecord = { id: string };
 
 interface RecordManagerProps<T extends ManagedRecord> {
   title: string; description: string; createLabel: string; fields: RecordField[]; columns: RecordColumn[];
-  rows: T[]; onSave: (values: Record<string, string | number>, id?: string) => void; onDelete: (id: string) => void;
+  rows: T[]; onSave: (values: Record<string, string | number>, id?: string) => void | boolean; onDelete: (id: string) => void;
 }
 
 export default function RecordManager<T extends ManagedRecord>({ title, description, createLabel, fields, columns, rows, onSave, onDelete }: RecordManagerProps<T>) {
@@ -34,7 +34,9 @@ export default function RecordManager<T extends ManagedRecord>({ title, descript
       const value = values[field.name] ?? '';
       result[field.name] = field.type === 'number' ? Number(value) : field.type === 'computed' ? (field.compute?.(values) ?? '') : value;
     }
-    onSave(result, editing); setOpen(false); setEditing(undefined);
+    const saved = onSave(result, editing);
+    if (saved === false) return;
+    setOpen(false); setEditing(undefined);
   };
   return <section className="panel record-manager">
     <div className="panel__header"><div><h2 className="panel__title">{title}</h2><p className="panel__description">{description}</p></div><button className="btn btn--primary" type="button" onClick={beginCreate}>{createLabel}</button></div>
